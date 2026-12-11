@@ -1,0 +1,6 @@
+- `[x]` Update `TaxCollectionRepository` to support automatic hotel/lodge/guest house tax category resolution and simplified payment/invoice creation
+- `[x]` Update `FieldCollectionViewModel` to handle streamlined hotel tax collection workflow
+- `[x]` Update `DirectPaymentScreen` & `RecordPaymentSheet` to remove tax type selection and display business details, balances, and simplified collection input
+- `[x]` Update `CreateInvoiceScreen` & `InvoicesScreen` to auto-assign hotel/lodge tax category
+- `[x]` Enhance `ReceiptDetailScreen` & `ReceiptExporter` with official Hoima Municipality branding, balances, QR code, and offline/online confirmation status
+- `[x]` Verify build, unit tests, and lint checks

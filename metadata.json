@@ -1,0 +1,6 @@
+{
+  "name": "CivicTax",
+  "description": "Mobile-first field tax collection app for revenue officers with taxpayer lookup, configurable invoicing, manual/demo payment recording, and official receipts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

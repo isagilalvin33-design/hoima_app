@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">CivicTax</string>
+    <string name="authority_default_name">Municipal Revenue Authority</string>
+    <string name="demo_mode_badge">Demo / Manual Mode</string>
+    <string name="offline_pending_label">Pending Sync</string>
+    <string name="confirmed_label">Confirmed</string>
+    <string name="camera_permission_rationale">Camera access lets field officers scan taxpayer QR tags directly.</string>
+</resources>
