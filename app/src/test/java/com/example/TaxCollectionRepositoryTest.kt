@@ -10,6 +10,8 @@ import com.example.data.model.DemoOfficers
 import com.example.data.model.HandoverReceiverRole
 import com.example.data.model.InvoiceEntity
 import com.example.data.model.InvoiceStatus
+import com.example.data.model.OutboxItemEntity
+import com.example.data.model.OutboxStatus
 import com.example.data.model.PaymentEntity
 import com.example.data.model.PaymentMethod
 import com.example.data.model.PaymentSyncStatus
@@ -403,7 +405,7 @@ class TaxCollectionRepositoryTest {
     }
 }
 
-private class FakeCivicTaxDao : CivicTaxDao {
+private 0class FakeCivicTaxDao : CivicTaxDao {
     private val taxTypes = MutableStateFlow<List<TaxTypeEntity>>(emptyList())
     private val taxpayers = MutableStateFlow<List<TaxpayerEntity>>(emptyList())
     private val invoices = MutableStateFlow<List<InvoiceEntity>>(emptyList())
@@ -545,5 +547,23 @@ private class FakeCivicTaxDao : CivicTaxDao {
 
     override suspend fun seedPayments(items: List<PaymentEntity>) {
         payments.value = items
+    }
+
+    private val outbox = MutableStateFlow<List<OutboxItemEntity>>(emptyList())
+
+    override suspend fun insertOutboxItem(item: OutboxItemEntity) {
+        outbox.value = outbox.value + item
+    }
+
+    override suspend fun getPendingOutboxItems(): List<OutboxItemEntity> =
+        outbox.value.filter { it.status == OutboxStatus.PENDING.name }
+
+    override suspend fun getFailedOutboxItems(): List<OutboxItemEntity> =
+        outbox.value.filter { it.status == OutboxStatus.FAILED_PERMANENT.name }
+
+    override suspend fun updateOutboxStatus(clientRef: String, status: String, errorMessage: String?) {
+        outbox.value = outbox.value.map { item ->
+            if (item.clientRef == clientRef) item.copy(status = status, errorMessage = errorMessage) else item
+        }
     }
 }

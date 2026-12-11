@@ -1,45 +1,38 @@
-# Implementation Plan - Simplified Hotel, Lodge & Guest House Tax Collection for Hoima Municipality
+# Implementation Plan - Backend Alignment & Integration (Hoima City Council Backend)
 
-This plan outlines modifications to streamline tax collection for hotels, lodges, and guest houses in Hoima Municipality, removing the tax type selection requirement for field revenue officers while maintaining full backend accounting and reporting integrity.
+This plan outlines the implementation to fully connect CivicTax to the live Muniverse backend (`https://hoima-system.vercel.app/api/v1`), covering networking, secure session storage, device pairing, offline outbox synchronization, GPS heartbeat, and mandatory system-lock handling.
 
 ## User Review Required
 
 > [!IMPORTANT]
-> - Field officers will no longer be prompted to select a tax type (Property Tax, Business Permits, Market Fees, etc.) during payment collection.
-> - The application will automatically target and associate hotel, lodge, and guest house tax categories in the background.
-
-## Open Questions
-
-- None. The requirements are clear: auto-assign hospitality tax category, provide quick search for Hoima hospitality businesses, show outstanding balance, accept payment amount, generate Hoima Municipality digital receipt (online/offline supported).
+> - **Base URL**: Configured via `BuildConfig.BASE_URL` per build type (debug test URL vs release production URL).
+> - **Secure Storage**: Tokens stored using `EncryptedSharedPreferences`.
+> - **System Lock**: Mandatory real-time polling of `GET /system/access` every 5 seconds and on app resume/collection actions, locking down the app when `locked == true` or `session_revoked == true`.
 
 ## Proposed Changes
 
-### Database & Repository Layer (`com.example.data`)
-- **[MODIFY]** [TaxCollectionRepository.kt](file:///C:/Users/ALVIN/Downloads/hoimanew_app-main/hoimanew_app-main/app/src/main/java/com/example/data/repository/TaxCollectionRepository.kt)
-  - Add helper methods to automatically identify or resolve the Hotel/Lodge/Guest House tax category ID.
-  - Streamline payment recording and invoice creation to default to the hotel/lodge tax category without requiring UI selection.
+### 1. Build & Dependencies (`app/build.gradle.kts`, `libs.versions.toml`)
+- Add `androidx.security:security-crypto` for EncryptedSharedPreferences.
+- Add `androidx.work:work-runtime-ktx` for offline WorkManager sync outbox.
+- Configure `buildConfigField("String", "BASE_URL", ...)` for debug and release build types.
 
-### ViewModel Layer (`com.example.ui.viewmodel`)
-- **[MODIFY]** [FieldCollectionViewModel.kt](file:///C:/Users/ALVIN/Downloads/hoimanew_app-main/hoimanew_app-main/app/src/main/java/com/example/ui/viewmodel/FieldCollectionViewModel.kt)
-  - Update payment processing and invoice creation actions to automatically attach the hotel/lodge tax category.
-  - Expose business search and outstanding balance calculations tailored for hospitality businesses.
+### 2. Networking & Error Handling (`com.example.data.remote`)
+- Update `MuniverseApiService.kt` to match exact backend endpoints (`/health`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/system/access`, `/mobile/bootstrap`, `/devices/pair/request`, `/devices/pair/status`, `/devices/heartbeat`, `/businesses`, `/invoices`, `/payments`, `/bank-transfers`, `/sync/batch`, `/verify`).
+- Implement OkHttp `AuthInterceptor` (attaching Bearer token) and `TokenAuthenticator` (handling 401 refresh once).
+- Implement structured `ApiError` sealed class parsing backend error codes (`SYSTEM_LOCKED`, `SESSION_REVOKED`, etc.).
+- Ensure logging is debug-only and never logs sensitive tokens, passwords, or payment bodies.
 
-### UI & Screen Layer (`com.example.ui`)
-- **[MODIFY]** [DashboardScreen.kt](file:///C:/Users/ALVIN/Downloads/hoimanew_app-main/hoimanew_app-main/app/src/main/java/com/example/ui/screens/DashboardScreen.kt)
-  - Highlight "Hotel & Lodge Tax Collection" as a primary quick action.
-- **[MODIFY]** [DirectPaymentScreen.kt](file:///C:/Users/ALVIN/Downloads/hoimanew_app-main/hoimanew_app-main/app/src/main/java/com/example/ui/screens/DirectPaymentScreen.kt) & [RecordPaymentSheet.kt](file:///C:/Users/ALVIN/Downloads/hoimanew_app-main/hoimanew_app-main/app/src/main/java/com/example/ui/screens/RecordPaymentSheet.kt)
-  - Remove tax type dropdown/selection from the officer's view.
-  - Display business details card, assessed tax, amount paid, outstanding balance, and simplified payment amount input.
-- **[MODIFY]** [CreateInvoiceScreen.kt](file:///C:/Users/ALVIN/Downloads/hoimanew_app-main/hoimanew_app-main/app/src/main/java/com/example/ui/screens/CreateInvoiceScreen.kt) & [InvoicesScreen.kt](file:///C:/Users/ALVIN/Downloads/hoimanew_app-main/hoimanew_app-main/app/src/main/java/com/example/ui/screens/InvoicesScreen.kt)
-  - Auto-select hotel/lodge tax category for hospitality invoice generation.
-- **[MODIFY]** [ReceiptDetailScreen.kt](file:///C:/Users/ALVIN/Downloads/hoimanew_app-main/hoimanew_app-main/app/src/main/java/com/example/ui/screens/ReceiptDetailScreen.kt) & [ReceiptExporter.kt](file:///C:/Users/ALVIN/Downloads/hoimanew_app-main/hoimanew_app-main/app/src/main/java/com/example/util/ReceiptExporter.kt)
-  - Enhance official Hoima Municipality receipt with all required fields (branding, business details, previous/remaining balance, officer info, QR code, provisional offline vs server-confirmed status).
+### 3. Secure Session & Device Pairing (`com.example.data.local` & `ui`)
+- Implement `SecureSessionPreferences` using `EncryptedSharedPreferences`.
+- Implement device pairing flow (Request code -> display 6-digit code -> poll status -> store `device_id`).
 
-## Verification Plan
+### 4. Offline-First Outbox & Sync (`com.example.data` & WorkManager)
+- Create Room outbox entities and DAO methods supporting `client_ref` (UUID) and `idempotency_key` (UUID) reused on retries.
+- Implement WorkManager worker for `POST /sync/batch`.
 
-### Automated Tests
-- Run existing unit and Robolectric tests: `./gradlew testDebugUnitTest`
-- Run linter and build checks: `app:assembleDebug`, `app:lintDebug`
+### 5. GPS Heartbeat & System Lock (`com.example.service` / `ui`)
+- Implement background/foreground heartbeat worker sending GPS coordinates, battery, network, app version, and sync status every 60s (`POST /devices/heartbeat`).
+- Implement system lock check (`GET /system/access`) every 5 seconds and before critical actions, displaying the mandatory license expiry / session ended lock screen when locked or revoked.
 
-### Manual Verification
-- Verify officer can search businesses, view outstanding balances, enter payment amounts, and generate Hoima Municipality receipts without selecting tax types.
+### 6. Verification & Tests
+- Write unit tests for money handling (`Long` UGX), idempotency key reuse, error-code mapping, and lock handling.

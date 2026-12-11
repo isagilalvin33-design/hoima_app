@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.example.data.model.CollectionHandoverEntity
 import com.example.data.model.InvoiceEntity
+import com.example.data.model.OutboxItemEntity
 import com.example.data.model.PaymentEntity
 import com.example.data.model.TaxTypeEntity
 import com.example.data.model.TaxpayerEntity
@@ -168,4 +169,17 @@ interface CivicTaxDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun seedPayments(items: List<PaymentEntity>)
+
+    // Sync Outbox queries
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertOutboxItem(item: OutboxItemEntity)
+
+    @Query("SELECT * FROM sync_outbox WHERE status = 'PENDING' ORDER BY createdAtMillis ASC")
+    suspend fun getPendingOutboxItems(): List<OutboxItemEntity>
+
+    @Query("SELECT * FROM sync_outbox WHERE status = 'FAILED_PERMANENT' ORDER BY createdAtMillis DESC")
+    suspend fun getFailedOutboxItems(): List<OutboxItemEntity>
+
+    @Query("UPDATE sync_outbox SET status = :status, errorMessage = :errorMessage WHERE clientRef = :clientRef")
+    suspend fun updateOutboxStatus(clientRef: String, status: String, errorMessage: String? = null)
 }

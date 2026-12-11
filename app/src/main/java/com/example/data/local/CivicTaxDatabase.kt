@@ -8,6 +8,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.model.CollectionHandoverEntity
 import com.example.data.model.InvoiceEntity
+import com.example.data.model.OutboxItemEntity
 import com.example.data.model.PaymentEntity
 import com.example.data.model.TaxTypeEntity
 import com.example.data.model.TaxpayerEntity
@@ -23,9 +24,10 @@ import java.util.Calendar
         TaxpayerEntity::class,
         InvoiceEntity::class,
         PaymentEntity::class,
-        CollectionHandoverEntity::class
+        CollectionHandoverEntity::class,
+        OutboxItemEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class CivicTaxDatabase : RoomDatabase() {
@@ -74,6 +76,24 @@ abstract class CivicTaxDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_outbox` (" +
+                        "`clientRef` TEXT NOT NULL, " +
+                        "`itemType` TEXT NOT NULL, " +
+                        "`payloadJson` TEXT NOT NULL, " +
+                        "`idempotencyKey` TEXT NOT NULL, " +
+                        "`status` TEXT NOT NULL, " +
+                        "`errorMessage` TEXT, " +
+                        "`createdAtMillis` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`clientRef`))"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_sync_outbox_idempotencyKey` ON `sync_outbox` (`idempotencyKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_outbox_status` ON `sync_outbox` (`status`)")
+            }
+        }
+
         fun getInstance(context: Context): CivicTaxDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: buildDatabase(context.applicationContext).also { INSTANCE = it }
@@ -87,7 +107,7 @@ abstract class CivicTaxDatabase : RoomDatabase() {
                 CivicTaxDatabase::class.java,
                 "civictax_field.db"
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .addCallback(object : Callback() {
                     override fun onCreate(supportDb: SupportSQLiteDatabase) {
                         super.onCreate(supportDb)
