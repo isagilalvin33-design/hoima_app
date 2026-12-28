@@ -1,0 +1,6 @@
+{
+  "name": "Hoima City Tax Management",
+  "description": "Field tax collection app for Hoima City Tax Management officers with taxpayer lookup, invoicing, payment recording, and 80mm thermal receipts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
